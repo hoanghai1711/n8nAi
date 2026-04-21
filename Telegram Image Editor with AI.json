@@ -1,0 +1,375 @@
+{
+  "name": "Telegram Image Editor with AI",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {
+          "download": true,
+          "imageSize": "large"
+        }
+      },
+      "id": "b9c630a2-76fa-45ae-8fa4-3ae3084e8b24",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        400
+      ],
+      "webhookId": "f19fef97-800c-4b17-982d-a1667159706b",
+      "credentials": {
+        "telegramApi": {
+          "id": "Vuo55VOtDvlmFKym",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "name": "={{ $json.filename }}.jpg",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "root",
+          "cachedResultName": "/ (Root folder)"
+        },
+        "options": {}
+      },
+      "id": "7623967c-2edb-45a3-a42b-26e3173c4a73",
+      "name": "Upload to Google Drive",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1584,
+        400
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "ctOLX13zVzXpld3J",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $(\"Telegram Trigger\").item.json.message.chat.id }}",
+        "text": "=Image uploaded to Google Drive!\n\nFile: {{ $json.name }}\nLink: {{ $json.webViewLink }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "781dfc6d-0011-4d27-bdf5-a10d1a853dd3",
+      "name": "Send Confirmation",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1808,
+        400
+      ],
+      "webhookId": "fae6fe6c-7b05-485e-af11-27638b74d8a8",
+      "credentials": {
+        "telegramApi": {
+          "id": "Vuo55VOtDvlmFKym",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1",
+              "leftValue": "={{ $json.message.caption || $json.message.text }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "4eef9a87-74b2-4d7a-b256-fc1b36d5f614",
+      "name": "Check Edit Request",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        464,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "operation",
+              "value": "none",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "filename",
+              "value": "={{ ($json.message.caption || $json.message.text).substring(0, 30).replace(/[^a-zA-Z0-9]/g, \"_\") }}",
+              "type": "string"
+            },
+            {
+              "id": "3",
+              "name": "editPrompt",
+              "value": "={{ $json.message.caption || $json.message.text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "7fba7d15-4896-40de-b848-ec7a0c88ea9f",
+      "name": "Set Default Edit",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        688,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "operation",
+              "value": "none",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "filename",
+              "value": "={{ \"telegram_image_\" + $now.toFormat(\"yyyyMMdd_HHmmss\") }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "4fba9863-d356-413d-9e1b-2316c99a4370",
+      "name": "Set Default Filename",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1040,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const newItem = { json: { filename: $input.item.json.filename || \"telegram_image\" }, binary: {} };\n\nif ($input.item.binary) {\n  const binaryKeys = Object.keys($input.item.binary);\n  if (binaryKeys.length > 0) {\n    newItem.binary.data = $input.item.binary[binaryKeys[0]];\n  }\n}\n\nreturn newItem;"
+      },
+      "id": "988c0ded-81de-40c2-81ce-79618627a602",
+      "name": "Prepare Binary Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const filename = $(\"Set Default Edit\").item.json.filename || \"telegram_image\";\n\nif ($input.item.binary && $input.item.binary.data) {\n  return {\n    json: { filename: filename },\n    binary: {\n      data: $input.item.binary.data\n    }\n  };\n}\n\nthrow new Error(\"No image found in OpenAI response\");"
+      },
+      "id": "d40b3d91-a51c-41e6-9b79-1672a8412587",
+      "name": "Extract Edited Image",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "edit",
+        "model": "dall-e-2",
+        "prompt": "={{ $json.editPrompt }}",
+        "responseFormat": "b64_json",
+        "options": {}
+      },
+      "id": "cefca300-5664-4b9f-80d1-ff3f7e14796f",
+      "name": "Edit Image With OpenAI",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [
+        1136,
+        304
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "UbYIM4AnxiOMcCuf",
+          "name": "OpenAI account 2"
+        }
+      },
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "options": {
+          "fileName": "image.png"
+        }
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        912,
+        256
+      ],
+      "id": "f08370df-cc36-4772-a6de-6066ba1ba384",
+      "name": "Convert to File"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Check Edit Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload to Google Drive": {
+      "main": [
+        [
+          {
+            "node": "Send Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Edit Request": {
+      "main": [
+        [
+          {
+            "node": "Set Default Edit",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set Default Filename",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Default Edit": {
+      "main": [
+        [
+          {
+            "node": "Convert to File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Default Filename": {
+      "main": [
+        [
+          {
+            "node": "Prepare Binary Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Binary Data": {
+      "main": [
+        [
+          {
+            "node": "Upload to Google Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Edited Image": {
+      "main": [
+        [
+          {
+            "node": "Upload to Google Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Image With OpenAI": {
+      "main": [
+        [
+          {
+            "node": "Extract Edited Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert to File": {
+      "main": [
+        [
+          {
+            "node": "Edit Image With OpenAI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "88e68d44-926c-4af4-8ec9-8a616dcd81ad",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ef4af62611ff8e13f00db86f9ba7b3cadbfb8457590e794ff58973f04b615806"
+  },
+  "id": "cTwlL1Qvowvc9f4s",
+  "tags": []
+}
